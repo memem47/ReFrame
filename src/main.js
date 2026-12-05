@@ -1,4 +1,4 @@
-import {initial,enemies,fight,advance} from './battle.mjs';
+import {initial,enemies,fight,advance} from './battle.js';
 import {render} from './renderer.js';
 let s,foes;
 function draw(){render(s,foes,handlers);}

@@ -7,4 +7,4 @@
 - 敵の強さはステージに依存する暫定式。戦闘力の成長とのバランスは今後調整。
 - 描画は renderer.js に分離。パーツの assetId は将来の画像対応用。外部画像・APIなし。
 - 起動: Windowsで start.bat、または python -m http.server 8010 --bind 127.0.0.1 を実行し http://localhost:8010 を開く。
-- テスト: Node.js がある場合 node --test tests/battle.test.mjs
+- テスト: Node.js がある場合 npm test

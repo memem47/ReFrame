@@ -1,0 +1,8 @@
+{
+  "name": "reframe",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/battle.test.mjs"
+  }
+}

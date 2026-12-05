@@ -1,4 +1,4 @@
-import {TYPES, power, resolve} from './battle.mjs';
+import {TYPES, power, resolve} from './battle.js';
 const $=id=>document.getElementById(id);
 function node(tag,text,cls){const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;}
 function button(text,fn,cls){const n=node('button',text,cls);n.onclick=fn;return n;}
