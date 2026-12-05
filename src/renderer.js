@@ -5,8 +5,26 @@ function button(text,fn,cls){const n=node('button',text,cls);n.onclick=fn;return
 function part(p){if(!p)return 'なし';return p.name+' / '+(p.effect==='counter'?'有利倍率 +0.2':p.effect==='growth'?'成長報酬 +2':(p.slot==='armor'?'全能力 ':'')+'+'+p.bonus);}
 function shortPart(p){return p.name+' '+(p.effect==='counter'?'相性+0.2':p.effect==='growth'?'成長+2':'+'+p.bonus);}
 function map(s,foes,h){const wrap=node('div','','map');const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 1000 600');svg.setAttribute('preserveAspectRatio','none');const xy=id=>[90+POS[id][0]*205,60+POS[id][1]*120];for(const [a,b] of EDGES){const l=document.createElementNS(svg.namespaceURI,'line');const [x1,y1]=xy(a),[x2,y2]=xy(b);for(const [k,v] of Object.entries({x1,y1,x2,y2,stroke:s.cleared.includes(a)&&s.cleared.includes(b)?'#66c5a5':'#526779','stroke-width':4}))l.setAttribute(k,v);svg.append(l);}wrap.append(svg);const available=reachable(s);for(let id=0;id<=10;id++){const e=foes.find(x=>x.id===id),done=s.cleared.includes(id),open=available.includes(id)&&s.phase==='choose';const b=button(id===0?'START':e.name+'\n'+TYPES[e.type]+' '+e.power+'\n成長 +'+e.growth+'\n'+shortPart(e.reward),()=>h.select(id),'mapnode'+(open?' open':'')+(done?' cleared':'')+(s.position===id?' current':'')+(s.selected===id?' selected':''));const [x,y]=xy(id);b.style.left=x/10+'%';b.style.top=y/6+'%';if(e)b.title=e.name+' / '+TYPES[e.type]+' '+e.power+' / 成長 +'+e.growth+' / '+part(e.reward);b.disabled=!open;b.setAttribute('aria-pressed',String(s.selected===id));if(done)b.textContent=(id===0?'START':e.name+' 撃破済')+(s.position===id?'\n現在地':'');wrap.append(b);}return wrap;}
+function signed(n){return n>0?'+'+n:String(n);}
+function comparison(s,p,h){
+ const old=s.gear[p.slot],preview={...s,gear:{...s.gear,[p.slot]:p}};
+ const wrap=node('div','','equip-compare');
+ for(const [candidate,isNew] of [[old,false],[p,true]]){
+  const card=button('',()=>h.next(isNew),'equip-choice '+(isNew?'new-part':'old-part'));
+  card.append(node('span',isNew?'獲得した装備':'現在の装備','choice-label'),node('strong',candidate?.name||'未装備','choice-name'));
+  if(candidate)card.append(node('span',candidate.effect==='counter'?'有利時の倍率 +0.2':candidate.effect==='growth'?'勝利時の成長 +2':(candidate.slot==='armor'?'全能力':TYPES[SLOTS.indexOf(candidate.slot)])+' +'+candidate.bonus,'choice-effect'));
+  else card.append(node('span','能力補正なし','choice-effect'));
+  card.append(node('span',isNew?'この装備に交換':old?'この装備を残す':'装備しない','choice-cta'));
+  wrap.append(card);
+ }
+ const effects=node('div','','equip-effects');
+ effects.append(node('p','交換した場合の能力変化','choice-label'));
+ for(let a=0;a<3;a++){const before=power(s,a),after=power(preview,a),delta=after-before;const row=node('div','','effect-row');row.append(node('span',TYPES[a]),node('span',before+' → '+after),node('strong',delta===0?'±0':signed(delta),delta>0?'gain':delta<0?'loss':'neutral'));effects.append(row);}
+ if(p.slot==='accessory'){const describe=x=>x?.effect==='counter'?'有利倍率 +0.2':x?.effect==='growth'?'成長報酬 +2':'なし';effects.append(node('p','特殊効果：'+describe(old)+' → '+describe(p),'special-effect'));}
+ const box=node('div','','equip-panel');box.append(wrap,effects,node('p',old?'選ばなかった装備は破棄されます。':'新しい装備を選ぶと空き部位に装着します。','choice-note'));return box;
+}
 export function render(s,foes,h){const player=$('player');player.replaceChildren(node('div','FRAME // '+(Object.values(s.gear).map(p=>p.name).join(' / ')||'未装備'),'portrait'),node('h2','成長 '+s.wins+' / 10'));const stats=node('div','','grid');for(let a=0;a<3;a++)stats.append(node('p',TYPES[a]+' '+power(s,a)+'\n基礎 '+s.base[a],'stat'));player.append(stats);const gear=node('div','','gear');SLOTS.forEach((slot,i)=>gear.append(node('p',SLOT_NAMES[i]+'：'+part(s.gear[slot]))));player.append(gear);
-$('status').textContent={choose:'接続された未撃破の敵を選択してください。撃破済み地点は自由に通過できます。',growth:'勝利！ 強化する能力を選択。',reward:'獲得パーツを採用するか選択。',over:'機体停止 — GAME OVER',clear:'全敵撃破 — STAGE CLEAR'}[s.phase];
+$('status').textContent={choose:'接続された未撃破の敵を選択してください。撃破済み地点は自由に通過できます。',growth:'勝利！ 強化する能力を選択。',reward:'獲得した装備と現在の装備を比較し、残す方を選択。',over:'機体停止 — GAME OVER',clear:'全敵撃破 — STAGE CLEAR'}[s.phase];
 $('enemies').replaceChildren(node('h2','作戦マップ / '+s.wins+' / 10'),map(s,foes,h));
 const actions=$('actions');actions.replaceChildren();const e=foes.find(x=>x.id===s.selected);if(s.phase==='choose'&&e){actions.append(node('h2',e.name+' / 攻撃方法'));for(let a=0;a<3;a++){const r=resolve(s,e,a);actions.append(button(TYPES[a]+' : '+r.raw+' × '+r.factor.toFixed(2)+' = '+r.effective+' / '+(r.win?'勝利':'敗北'),()=>h.attack(a),'attack'));}}
-const reward=$('reward');reward.replaceChildren();if(s.phase==='growth'){reward.append(node('h2','成長報酬 +'+s.reward.points));for(let a=0;a<3;a++)reward.append(button(TYPES[a]+' '+s.base[a]+' → '+(s.base[a]+s.reward.points),()=>h.grow(a)));}if(s.phase==='reward'){const p=s.reward.part;reward.append(node('h2','獲得パーツ'),node('p','現在: '+part(s.gear[p.slot])),node('p','候補: '+part(p)),button('採用（旧パーツ廃棄）',()=>h.next(true)),button('維持（報酬廃棄）',()=>h.next(false)));}$('log').replaceChildren(...s.log.slice(0,30).map(x=>node('li',x)));}
+const reward=$('reward');reward.replaceChildren();if(s.phase==='growth'){reward.append(node('h2','成長報酬 +'+s.reward.points));for(let a=0;a<3;a++)reward.append(button(TYPES[a]+' '+s.base[a]+' → '+(s.base[a]+s.reward.points),()=>h.grow(a)));}if(s.phase==='reward'){const p=s.reward.part;reward.append(node('h2','装備獲得：'+SLOT_NAMES[SLOTS.indexOf(p.slot)]),node('p','残したい装備を選択','choice-note'),comparison(s,p,h));}$('log').replaceChildren(...s.log.slice(0,30).map(x=>node('li',x)));}
