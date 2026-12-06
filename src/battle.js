@@ -9,7 +9,7 @@ export function stageName(n){return ['廃棄区画','警備網','自律兵器工
 export function multiplier(a,b){return a===b?1:BEATS[a]===b?1.5:0.67;}
 export function power(s,a){return (s.gear[SLOTS[a]]?.bonus||0)+(s.gear.armor?.bonus||0);}
 export function resolve(s,e,a){const raw=power(s,a),factor=multiplier(a,e.type)+(s.gear.accessory?.effect==='counter'&&BEATS[a]===e.type?0.2:0)+(s.gear.accessory?.effect==='resist'&&a!==e.type&&BEATS[a]!==e.type?0.13:0),effective=Math.floor(raw*factor);return {raw,factor,effective,win:effective>e.power};}
-export function initial(){return {gear:{blade:{slot:'blade',bonus:10,name:'ブレード Mk-1',assetId:'blade-1',effect:null}},stage:1,wins:0,stageWins:0,position:0,cleared:[0],phase:'choose',selected:null,reward:null,log:[]};}
+export function initial(){return {gear:{blade:{slot:'blade',bonus:10,name:'ブレード Mk-1',assetId:'blade-1',effect:null}},stage:1,previousBossPower:0,wins:0,stageWins:0,position:0,cleared:[0],phase:'choose',selected:null,reward:null,log:[]};}
 // Each enemy uses equipment, and the advertised reward is one of its equipped parts.
 export function enemies(stage=1,rng=Math.random,difficulty=1){
  const scale=Math.pow(3,stage-1)*difficulty;
@@ -37,7 +37,7 @@ export function enemies(stage=1,rng=Math.random,difficulty=1){
 }
 export function reachable(s){return EDGES.filter(([a,b])=>a===s.position&&!s.cleared.includes(b)).map(([,b])=>b);}
 export function nextStage(s){if(s.phase!=='clear')return false;s.stage++;s.stageWins=0;s.position=0;s.cleared=[0];s.selected=null;s.reward=null;s.phase='choose';s.log.unshift('STAGE '+s.stage+' — '+stageName(s.stage));return true;}
-export function fight(s,e,a,rng=Math.random){if(s.phase!=='choose'||!reachable(s).includes(e.id)||!Number.isInteger(a)||a<0||a>2||power(s,a)===0)return null;const actions=e.actions||[e.type],actual=actions[Math.min(actions.length-1,Math.floor(rng()*actions.length))];const r=resolve(s,{...e,type:actual},a);s.log.unshift(TYPES[a]+' '+r.raw+' × '+r.factor.toFixed(2)+' = '+r.effective+' vs '+e.name+' '+TYPES[actual]+' '+e.power+' → '+(r.win?'勝利':'敗北'));if(!r.win){s.phase='over';return {...r,actual};}s.position=e.id;s.cleared.push(e.id);s.wins++;s.stageWins++;s.log.unshift('装備獲得: '+e.reward.name);s.reward={part:e.reward,boss:e.id===BOSS};s.phase='reward';return {...r,actual};}
+export function fight(s,e,a,rng=Math.random){if(s.phase!=='choose'||!reachable(s).includes(e.id)||!Number.isInteger(a)||a<0||a>2||power(s,a)===0)return null;const actions=e.actions||[e.type],actual=actions[Math.min(actions.length-1,Math.floor(rng()*actions.length))];const r=resolve(s,{...e,type:actual},a);s.log.unshift(TYPES[a]+' '+r.raw+' × '+r.factor.toFixed(2)+' = '+r.effective+' vs '+e.name+' '+TYPES[actual]+' '+e.power+' → '+(r.win?'勝利':'敗北'));if(!r.win){s.phase='over';return {...r,actual};}s.position=e.id;if(e.id===BOSS)s.previousBossPower=e.power;s.cleared.push(e.id);s.wins++;s.stageWins++;s.log.unshift('装備獲得: '+e.reward.name);s.reward={part:e.reward,boss:e.id===BOSS};s.phase='reward';return {...r,actual};}
 export function advance(s,equip){if(s.phase!=='reward')return false;const p=s.reward.part;if(equip){s.gear[p.slot]=p;s.log.unshift('換装: '+p.name);}const boss=s.reward.boss;s.reward=null;s.selected=null;s.phase=boss?'clear':'choose';return true;}
 
 // A route is safe only when one chosen attack beats EVERY possible enemy action.
@@ -66,36 +66,55 @@ export function findSafeRoute(state,foes){
  }
  return search(state.position,state.gear);
 }
-// Last-resort constructive map: an armor progression offers a mathematically
-// safe path even against all three enemy actions. Other nodes retain variety.
-function fallbackStage(state,rng){
- const weapon=Math.max(1,...SLOTS.slice(0,3).map(slot=>state.gear[slot]?.bonus||0));
- const route=new Set([1,3,6,8,10]);
- const values=[0,.4,.55,.7,.85,1].map(r=>Math.max(1,Math.floor(weapon*r)));
+// Construct a viable path using the actual starting equipment, rather than
+// repeatedly scaling all enemies down. Every planned reward is real equipment.
+function progressiveStage(state,rng){
  const foes=enemies(state.stage,rng);
+ const pick=xs=>xs[Math.min(xs.length-1,Math.floor(rng()*xs.length))];
+ const path=[];let position=0;
+ while(position!==BOSS){position=pick(EDGES.filter(([a])=>a===position).map(([,b])=>b));path.push(position);}
+ const planned={...state.gear},byId=new Map(),tierValues=[];
+ const bestAttack=()=>[0,1,2].reduce((a,b)=>power({gear:planned},b)>power({gear:planned},a)?b:a,0);
+ const part=(slot,bonus,tier,effect=null)=>({slot,bonus,name:SLOT_NAMES[SLOTS.indexOf(slot)]+' Mk-'+((state.stage-1)*5+tier+1),assetId:slot+'-'+((state.stage-1)*5+tier+1),effect});
+ function build(id,actions,value,rewardSlot,armor=0){
+  const tier=POS[id][0],gear={};
+  for(const a of actions)gear[SLOTS[a]]=part(SLOTS[a],value-armor,tier);
+  if(armor)gear.armor=part('armor',armor,tier);
+  return {...foes[id-1],type:actions[0],actions,power:value,gear,reward:gear[rewardSlot]};
+ }
+ for(const id of path){
+  const a=bestAttack(),raw=power({gear:planned},a),tier=POS[id][0],boss=id===BOSS;
+  // Two distinct actions (same and favorable) permit a deterministic win.
+  // Three-action bosses still require enough power against the bad matchup.
+  const actions=boss&&state.stage>=3?[a,BEATS[a],(a+1)%3]:[a,BEATS[a]];
+  if(!boss&&state.stage===2&&rng()<.45)actions.splice(1);
+  const cap=Math.min(...actions.map(type=>resolve({gear:planned},{type,power:0},a).effective))-1;
+  const previous=tierValues.at(-1)||0;
+  let value=boss?cap:Math.min(cap,Math.max(previous+1,Math.floor(raw*(.84+rng()*.08))));
+  if(boss&&value<=Math.max(previous,state.previousBossPower||0))throw Error('ボスの成長条件を満たせません');
+  if(value<=0)throw Error('攻略可能な敵を構成できません');
+  // Upgrade the weaker contributor to the strongest attack. Alternating
+  // weapon and armor growth avoids the old armor-only stagnation.
+  const weapon=planned[SLOTS[a]]?.bonus||0,armor=planned.armor?.bonus||0;
+  const rewardSlot=boss||weapon<=armor?SLOTS[a]:'armor';
+  const e=build(id,actions,value,rewardSlot,rewardSlot==='armor'?value-1:0);
+  if(!e.reward)throw Error('報酬装備がありません');
+  planned[rewardSlot]=e.reward;byId.set(id,e);tierValues.push(value);
+ }
+ const bossPower=tierValues.at(-1);
  return foes.map(e=>{
-  const tier=POS[e.id][0],value=values[tier],rank=(state.stage-1)*5+tier+1;
-  const part=(slot,bonus,effect=null)=>({slot,bonus,name:SLOT_NAMES[SLOTS.indexOf(slot)]+' Mk-'+rank,assetId:slot+'-'+rank,effect});
-  if(route.has(e.id)){
-   const armor=part('armor',value);
-   return {...e,power:value,gear:{armor},reward:armor};
-  }
-  const gear={},slot=e.reward.slot,armor=slot==='armor'?Math.max(1,Math.floor(value*.2)):0;
-  for(const a of e.actions)gear[SLOTS[a]]=part(SLOTS[a],value-armor);
-  if(armor)gear.armor=part('armor',armor);
-  if(slot==='accessory')gear.accessory=part('accessory',0,e.reward.effect);
+  if(byId.has(e.id))return byId.get(e.id);
+  const tier=POS[e.id][0],value=Math.max(1,Math.min(bossPower-1,Math.round(tierValues[tier-1]*(.85+rng()*.3))));
+  const slot=e.reward.slot,armor=slot==='armor'?Math.max(1,Math.floor(value*.25)):0,gear={};
+  for(const a of e.actions)gear[SLOTS[a]]=part(SLOTS[a],value-armor,tier);
+  if(armor)gear.armor=part('armor',armor,tier);
+  if(slot==='accessory')gear.accessory=part('accessory',0,tier,e.reward.effect);
   return {...e,power:value,gear,reward:gear[slot]||gear[SLOTS[e.type]]};
  });
 }
 export function generatePlayableStage(state,rng=Math.random){
- // Prefer the original difficulty. Only lower it after repeated failed maps.
- for(const difficulty of [1,.9,.8,.7,.6,.5]){
-  for(let attempt=0;attempt<40;attempt++){
-   const foes=enemies(state.stage,rng,difficulty);
-   if(findSafeRoute(state,foes)!==null)return foes;
-  }
- }
- const foes=fallbackStage(state,rng);
- if(findSafeRoute(state,foes)===null)throw new Error('攻略可能なマップを生成できませんでした');
+ if(state.stage===1){const foes=enemies(1,rng);if(findSafeRoute(state,foes)!==null)return foes;}
+ const foes=progressiveStage(state,rng);
+ if(findSafeRoute(state,foes)===null)throw Error('攻略可能なマップを生成できませんでした');
  return foes;
 }

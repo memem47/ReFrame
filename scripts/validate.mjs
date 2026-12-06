@@ -2,11 +2,11 @@ import {initial,generatePlayableStage,findSafeRoute,resolve,fight,advance,nextSt
 const runs=Number(process.argv[2]||100),stages=Number(process.argv[3]||10);
 if(!Number.isInteger(runs)||!Number.isInteger(stages)||runs<1||stages<1||stages>30)throw Error('Usage: npm run validate -- <runs> <stages (1-30)>');
 function rngFor(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
-const rows=Array.from({length:stages},(_,i)=>({stage:i+1,generated:0,safe:0,cleared:0,randomAttempts:0,randomClears:0}));
+const rows=Array.from({length:stages},(_,i)=>({stage:i+1,generated:0,safe:0,cleared:0,randomAttempts:0,randomClears:0,bossTotal:0,enemyTotal:0,playerTotal:0,rewards:{blade:0,gun:0,shield:0,armor:0,accessory:0}}));
 for(let run=0;run<runs;run++){
  const rng=rngFor(run+1),s=initial();
  for(const row of rows){
-  const foes=generatePlayableStage(s,rng);row.generated++;
+  const foes=generatePlayableStage(s,rng);row.generated++;const boss=foes.find(e=>e.boss);if(boss.power<=(s.previousBossPower||0)||foes.some(e=>!e.boss&&e.power>=boss.power))throw Error('Boss progression failed');row.bossTotal+=boss.power;row.enemyTotal+=foes.reduce((n,e)=>n+e.power,0)/foes.length;for(const e of foes)row.rewards[e.reward.slot]++;
   const route=findSafeRoute(s,foes);if(!route)throw Error('No safe route at seed '+(run+1)+' stage '+s.stage);row.safe++;
   const randomState=structuredClone(s),random=rngFor(run*1000+s.stage);row.randomAttempts++;
   while(randomState.phase==='choose'){
@@ -18,8 +18,8 @@ for(let run=0;run<runs;run++){
   }
   if(randomState.phase==='clear')row.randomClears++;
   for(const step of route){const e=foes.find(x=>x.id===step.id);if(!e.actions.every(type=>resolve(s,{...e,type},step.attack).win))throw Error('Unsafe route');if(!fight(s,e,step.attack,rng)?.win||!advance(s,step.equip))throw Error('Replay failed');}
-  if(s.phase!=='clear')throw Error('Not cleared');row.cleared++;nextStage(s);
+  if(s.phase!=='clear')throw Error('Not cleared');row.cleared++;row.playerTotal+=Math.max(...[0,1,2].map(a=>(s.gear[['blade','gun','shield'][a]]?.bonus||0)+(s.gear.armor?.bonus||0)));nextStage(s);
  }
 }
-console.table(rows.map(r=>({...r,randomRate:(100*r.randomClears/r.randomAttempts).toFixed(1)+'%'})));
+console.table(rows.map(r=>({stage:r.stage,safe:r.safe,cleared:r.cleared,avgBoss:Math.round(r.bossTotal/r.generated),avgEnemy:Math.round(r.enemyTotal/r.generated),avgPlayer:Math.round(r.playerTotal/r.generated),randomRate:(100*r.randomClears/r.randomAttempts).toFixed(1)+'%'})));
 console.log(JSON.stringify({runs,stages,verified:rows.reduce((n,r)=>n+r.safe,0),rows},null,2));

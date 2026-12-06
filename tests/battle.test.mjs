@@ -19,3 +19,5 @@ test('生成マップの全攻撃候補に勝てる経路を実際に進行',()=
 });
 
 test('演出用の実際の敵攻撃を返す',()=>{const s=initial();const e={...enemies(1,()=>0)[0],actions:[0,2]};const r=fight(s,e,0,()=>.99);assert.equal(r.actual,2);assert.equal(r.win,true);assert.equal(s.phase,'reward');assert.equal(fight(s,e,0),null);});
+
+test('進行型生成でボスが強くなり装備整合性も維持',()=>{for(let seed=1;seed<=20;seed++){let x=seed;const rng=()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296;};const s=initial();for(let stage=1;stage<=10;stage++){const foes=generatePlayableStage(s,rng),boss=foes.find(e=>e.boss);assert.ok(boss.power>s.previousBossPower);assert.ok(foes.every(e=>e.boss||e.power<boss.power));for(const e of foes){assert.equal(e.reward,e.gear[e.reward.slot]);for(const a of e.actions)assert.equal(power(e,a),e.power);}const route=findSafeRoute(s,foes);assert.ok(route);for(const step of route){assert.ok(fight(s,foes.find(e=>e.id===step.id),step.attack,rng).win);advance(s,step.equip);}assert.ok(nextStage(s));}}});
