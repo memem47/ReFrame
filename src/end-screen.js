@@ -2,10 +2,10 @@ import {characterImage} from './art.js';
 let overlay=null,previousFocus=null;
 function node(tag,cls,text){const el=document.createElement(tag);el.className=cls;if(text)el.textContent=text;return el;}
 export function closeEndScreen(){if(!overlay)return;overlay.remove();overlay=null;document.querySelector('main').inert=false;if(previousFocus?.isConnected)previousFocus.focus();previousFocus=null;}
-function open(title,description,choices){
+function open(title,description,choices,gear={}){
  closeEndScreen();previousFocus=document.activeElement;
  overlay=node('div','end-overlay');const panel=node('section','end-panel');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label',title);
- const avatar=characterImage('player');avatar.className='end-avatar';panel.append(avatar,node('h1','end-title',title),node('p','end-description',description));
+ const avatar=characterImage('player',0,false,gear);avatar.className='end-avatar';panel.append(avatar,node('h1','end-title',title),node('p','end-description',description));
  const list=node('div','end-choices');
  for(const choice of choices){const b=node('button','end-choice'+(choice.exit?' end-exit':''));b.type='button';b.disabled=choice.disabled===true;b.append(node('strong','',choice.title),node('span','',choice.detail));b.addEventListener('click',choice.action);list.append(b);}
  panel.append(list);overlay.append(panel);document.body.append(overlay);document.querySelector('main').inert=true;
@@ -18,6 +18,6 @@ export function showGameOver(s,h,hasStage,hasBattle){
   {title:'マップの最初から',detail:'同じマップ・ステージ開始時の装備と進行状態を復元',action:h.restartMap,disabled:!hasStage},
   {title:'直前の選択肢から',detail:'戦闘前の地点と装備を復元し、攻撃方法や敵を選び直す',action:h.retryBattle,disabled:!hasBattle},
   {title:'ゲームを終了する',detail:'今回のプレイを終了して終了画面へ',action:h.end,exit:true}
- ]);
+ ],s.gear);
 }
 export function showEnded(restart){open('RE:FRAME','ゲームを終了しました。ブラウザを閉じるか、新しいゲームを開始できます。',[{title:'新しいゲーム',detail:'ステージ1から開始',action:restart}]);}

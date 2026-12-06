@@ -18,7 +18,7 @@ const handlers={
  attack(a){if(scene||s.phase!=='choose')return;const e=foes.find(x=>x.id===s.selected);if(!e)return;
   const snapshot=capture(s,foes);const result=fight(s,e,a);if(!result)return;
   beforeBattle=snapshot;
-  const owner=s;scene=playBattle({enemy:e,attack:a,result,onDone(){if(s!==owner)return;scene=null;draw();}});
+  const owner=s;scene=playBattle({enemy:e,playerGear:snapshot.state.gear,attack:a,result,onDone(){if(s!==owner)return;scene=null;draw();}});
  },
  next(equip){if(!scene&&advance(s,equip))draw();},
  proceed(){if(!scene&&nextStage(s))enterStage();},
