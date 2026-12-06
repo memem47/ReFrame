@@ -17,3 +17,5 @@ test('生成マップの全攻撃候補に勝てる経路を実際に進行',()=
   }
  }
 });
+
+test('演出用の実際の敵攻撃を返す',()=>{const s=initial();const e={...enemies(1,()=>0)[0],actions:[0,2]};const r=fight(s,e,0,()=>.99);assert.equal(r.actual,2);assert.equal(r.win,true);assert.equal(s.phase,'reward');assert.equal(fight(s,e,0),null);});
