@@ -1,4 +1,4 @@
-import {initial,generatePlayableStage,fight,advance,reachable,nextStage} from './battle.js';
+import {initial,generatePlayableStage,fight,advance,reachable,nextStage,openChest,openShop,buyShop} from './battle.js';
 import {render} from './renderer.js';
 import {playBattle} from './animation.js';
 import {capture,restore} from './checkpoint.js';
@@ -20,8 +20,11 @@ const handlers={
   beforeBattle=snapshot;
   const owner=s;scene=playBattle({enemy:e,playerGear:snapshot.state.gear,attack:a,result,onDone(){if(s!==owner)return;scene=null;draw();}});
  },
+ chest(){if(scene||s.phase!=='choose')return;const e=foes.find(x=>x.id===s.selected);if(e&&openChest(s,e))draw();},
+ shop(){if(!scene&&openShop(s))draw();},
+ buy(id){if(!scene&&buyShop(s,id))draw();},
  next(equip){if(!scene&&advance(s,equip))draw();},
- proceed(){if(!scene&&nextStage(s))enterStage();},
+ proceed(){if(!scene&&s.phase==='shop'&&nextStage(s))enterStage();},
  restartRun:reset,
  restartMap(){rewind(stageStart);},
  retryBattle(){rewind(beforeBattle);},

@@ -9,7 +9,7 @@ export function stageName(n){return ['廃棄区画','警備網','自律兵器工
 export function multiplier(a,b){return a===b?1:BEATS[a]===b?1.5:0.67;}
 export function power(s,a){return (s.gear[SLOTS[a]]?.bonus||0)+(s.gear.armor?.bonus||0);}
 export function resolve(s,e,a){const raw=power(s,a),factor=multiplier(a,e.type)+(s.gear.accessory?.effect==='counter'&&BEATS[a]===e.type?0.2:0)+(s.gear.accessory?.effect==='resist'&&a!==e.type&&BEATS[a]!==e.type?0.13:0),effective=Math.floor(raw*factor);return {raw,factor,effective,win:effective>e.power};}
-export function initial(){return {gear:{blade:{slot:'blade',bonus:10,name:'ブレード Mk-1',assetId:'blade-1',effect:null}},stage:1,previousBossPower:0,wins:0,stageWins:0,position:0,cleared:[0],phase:'choose',selected:null,reward:null,log:[]};}
+export function initial(){return {gear:{blade:{slot:'blade',bonus:10,name:'ブレード Mk-1',assetId:'blade-1',effect:null}},stage:1,money:0,shop:null,previousBossPower:0,wins:0,stageWins:0,position:0,cleared:[0],phase:'choose',selected:null,reward:null,log:[]};}
 // Each enemy uses equipment, and the advertised reward is one of its equipped parts.
 export function enemies(stage=1,rng=Math.random,difficulty=1){
  const scale=Math.pow(3,stage-1)*difficulty;
@@ -36,8 +36,8 @@ export function enemies(stage=1,rng=Math.random,difficulty=1){
  });
 }
 export function reachable(s){return EDGES.filter(([a,b])=>a===s.position&&!s.cleared.includes(b)).map(([,b])=>b);}
-export function nextStage(s){if(s.phase!=='clear')return false;s.stage++;s.stageWins=0;s.position=0;s.cleared=[0];s.selected=null;s.reward=null;s.phase='choose';s.log.unshift('STAGE '+s.stage+' — '+stageName(s.stage));return true;}
-export function fight(s,e,a,rng=Math.random){if(s.phase!=='choose'||!reachable(s).includes(e.id)||!Number.isInteger(a)||a<0||a>2||power(s,a)===0)return null;const actions=e.actions||[e.type],actual=actions[Math.min(actions.length-1,Math.floor(rng()*actions.length))];const r=resolve(s,{...e,type:actual},a);s.log.unshift(TYPES[a]+' '+r.raw+' × '+r.factor.toFixed(2)+' = '+r.effective+' vs '+e.name+' '+TYPES[actual]+' '+e.power+' → '+(r.win?'勝利':'敗北'));if(!r.win){s.phase='over';return {...r,actual};}s.position=e.id;if(e.id===BOSS)s.previousBossPower=e.power;s.cleared.push(e.id);s.wins++;s.stageWins++;s.log.unshift('装備獲得: '+e.reward.name);s.reward={part:e.reward,boss:e.id===BOSS};s.phase='reward';return {...r,actual};}
+export function nextStage(s){if(s.phase!=='clear'&&s.phase!=='shop')return false;s.shop=null;s.stage++;s.stageWins=0;s.position=0;s.cleared=[0];s.selected=null;s.reward=null;s.phase='choose';s.log.unshift('STAGE '+s.stage+' — '+stageName(s.stage));return true;}
+export function fight(s,e,a,rng=Math.random){if(e.kind==='chest'||s.phase!=='choose'||!reachable(s).includes(e.id)||!Number.isInteger(a)||a<0||a>2||power(s,a)===0)return null;const actions=e.actions||[e.type],actual=actions[Math.min(actions.length-1,Math.floor(rng()*actions.length))];const r=resolve(s,{...e,type:actual},a);s.log.unshift(TYPES[a]+' '+r.raw+' × '+r.factor.toFixed(2)+' = '+r.effective+' vs '+e.name+' '+TYPES[actual]+' '+e.power+' → '+(r.win?'勝利':'敗北'));if(!r.win){s.phase='over';return {...r,actual};}s.position=e.id;if(e.id===BOSS)s.previousBossPower=e.power;s.cleared.push(e.id);s.wins++;s.stageWins++;s.money=(s.money||0)+(e.money||0);if(e.money)s.log.unshift('資金獲得: +'+e.money+' CR');s.log.unshift('装備獲得: '+e.reward.name);s.reward={part:e.reward,boss:e.id===BOSS};s.phase='reward';return {...r,actual};}
 export function advance(s,equip){if(s.phase!=='reward')return false;const p=s.reward.part;if(equip){s.gear[p.slot]=p;s.log.unshift('換装: '+p.name);}const boss=s.reward.boss;s.reward=null;s.selected=null;s.phase=boss?'clear':'choose';return true;}
 
 // A route is safe only when one chosen attack beats EVERY possible enemy action.
@@ -53,8 +53,8 @@ export function findSafeRoute(state,foes){
   for(const [,id] of EDGES.filter(([from])=>from===position)){
    const e=byId.get(id);if(!e)continue;
    const p={gear};
-   for(let a=0;a<3;a++){
-    if(power(p,a)<=0||!(e.actions||[e.type]).every(type=>resolve(p,{...e,type},a).win))continue;
+   for(let a=e.kind==='chest'?-1:0;a<(e.kind==='chest'?0:3);a++){
+    if(a>=0&&(power(p,a)<=0||!(e.actions||[e.type]).every(type=>resolve(p,{...e,type},a).win)))continue;
     for(const equip of [true,false]){
      const nextGear=equip?{...gear,[e.reward.slot]:e.reward}:gear;
      const tail=search(id,nextGear);
@@ -136,9 +136,51 @@ function progressiveStage(state,rng){
   return build(e.id,e.actions,value,slot,armor,e.reward.effect);
  });
 }
-export function generatePlayableStage(state,rng=Math.random){
+function generateCombatStage(state,rng=Math.random){
  if(state.stage===1){const foes=enemies(1,rng);if(findSafeRoute(state,foes)!==null)return foes;}
  const foes=progressiveStage(state,rng);
  if(findSafeRoute(state,foes)===null)throw Error('攻略可能なマップを生成できませんでした');
  return foes;
+}
+
+export function openChest(s,e){
+ if(e.kind!=='chest'||s.phase!=='choose'||!reachable(s).includes(e.id))return false;
+ s.position=e.id;s.cleared.push(e.id);s.money=(s.money||0)+e.money;
+ s.log.unshift('宝箱: '+e.reward.name+' / +'+e.money+' CR');
+ s.reward={part:e.reward,boss:false};s.phase='reward';return true;
+}
+export function generatePlayableStage(state,rng=Math.random){
+ const foes=generateCombatStage(state,rng);
+ for(const e of foes)e.money=e.boss?25:8+POS[e.id][0]*2;
+ if(state.stage<2)return foes;
+ // Keep the already verified combat route intact. Optional chest replaces
+ // one other node, preserving its connections and a meaningful tradeoff.
+ const safe=findSafeRoute(state,foes),protectedIds=new Set(safe.map(x=>x.id));
+ const options=foes.filter(e=>!e.boss&&!protectedIds.has(e.id)&&POS[e.id][0]>=2);
+ if(options.length){
+  const e=options[Math.floor(rng()*options.length)],tier=POS[e.id][0];
+  const slot=SLOTS[Math.floor(rng()*SLOTS.length)],rank=(state.stage-1)*5+tier+1;
+  const bonus=slot==='accessory'?0:Math.max(1,Math.floor(e.power*(slot==='armor'?.3:.72)));
+  e.kind='chest';e.name='宝箱';e.money=18+tier*3;e.power=0;e.actions=[];e.gear={};
+  e.reward={slot,bonus,name:SLOT_NAMES[SLOTS.indexOf(slot)]+' Mk-'+rank,assetId:slot+'-'+rank,effect:slot==='accessory'?(rng()<.5?'counter':'resist'):null};
+ }
+ if(!findSafeRoute(state,foes))throw Error('宝箱配置後の攻略検証に失敗');
+ return foes;
+}
+export function openShop(s){
+ if(s.phase!=='clear')return false;
+ const base=s.previousBossPower||48,rank=s.stage*5+1;
+ s.shop=SLOTS.map((slot,i)=>{
+  const bonus=slot==='accessory'?0:Math.max(1,Math.round(base*(slot==='armor'?.30:.85)));
+  const effect=slot==='accessory'?(s.gear.accessory?.effect==='counter'?'resist':'counter'):null;
+  return {id:i,price:slot==='armor'?55:slot==='accessory'?40:45,part:{slot,bonus,effect,name:SLOT_NAMES[i]+' Mk-'+rank,assetId:slot+'-'+rank},sold:false};
+ });
+ s.phase='shop';return true;
+}
+export function buyShop(s,id){
+ if(s.phase!=='shop')return false;
+ const item=s.shop?.find(x=>x.id===id);
+ if(!item||item.sold||s.money<item.price)return false;
+ s.money-=item.price;s.gear[item.part.slot]=item.part;item.sold=true;
+ s.log.unshift('購入・換装: '+item.part.name+' / -'+item.price+' CR');return true;
 }
