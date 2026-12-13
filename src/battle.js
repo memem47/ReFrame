@@ -66,50 +66,74 @@ export function findSafeRoute(state,foes){
  }
  return search(state.position,state.gear);
 }
-// Construct a viable path using the actual starting equipment, rather than
-// repeatedly scaling all enemies down. Every planned reward is real equipment.
+// Bounded beam search for diverse, safe routes with controlled boss growth.
 function progressiveStage(state,rng){
- const foes=enemies(state.stage,rng);
- const pick=xs=>xs[Math.min(xs.length-1,Math.floor(rng()*xs.length))];
- const path=[];let position=0;
- while(position!==BOSS){position=pick(EDGES.filter(([a])=>a===position).map(([,b])=>b));path.push(position);}
- const planned={...state.gear},byId=new Map(),tierValues=[];
- const bestAttack=()=>[0,1,2].reduce((a,b)=>power({gear:planned},b)>power({gear:planned},a)?b:a,0);
+ const foes=enemies(state.stage,rng),previous=state.previousBossPower||48;
+ const pick=xs=>xs[Math.floor(rng()*xs.length)];
  const part=(slot,bonus,tier,effect=null)=>({slot,bonus,name:SLOT_NAMES[SLOTS.indexOf(slot)]+' Mk-'+((state.stage-1)*5+tier+1),assetId:slot+'-'+((state.stage-1)*5+tier+1),effect});
- function build(id,actions,value,rewardSlot,armor=0){
+ function build(id,actions,value,slot,armor=0,effect=null){
   const tier=POS[id][0],gear={};
   for(const a of actions)gear[SLOTS[a]]=part(SLOTS[a],value-armor,tier);
   if(armor)gear.armor=part('armor',armor,tier);
-  return {...foes[id-1],type:actions[0],actions,power:value,gear,reward:gear[rewardSlot]};
+  if(slot==='accessory')gear.accessory=part(slot,0,tier,effect);
+  return {...foes[id-1],type:actions[0],actions,power:value,gear,reward:gear[slot]};
  }
- for(const id of path){
-  const a=bestAttack(),raw=power({gear:planned},a),tier=POS[id][0],boss=id===BOSS;
-  // Two distinct actions (same and favorable) permit a deterministic win.
-  // Three-action bosses still require enough power against the bad matchup.
-  const actions=boss&&state.stage>=3?[a,BEATS[a],(a+1)%3]:[a,BEATS[a]];
-  if(!boss&&state.stage===2&&rng()<.45)actions.splice(1);
-  const cap=Math.min(...actions.map(type=>resolve({gear:planned},{type,power:0},a).effective))-1;
-  const previous=tierValues.at(-1)||0;
-  let value=boss?cap:Math.min(cap,Math.max(previous+1,Math.floor(raw*(.84+rng()*.08))));
-  if(boss&&value<=Math.max(previous,state.previousBossPower||0))throw Error('ボスの成長条件を満たせません');
-  if(value<=0)throw Error('攻略可能な敵を構成できません');
-  // Upgrade the weaker contributor to the strongest attack. Alternating
-  // weapon and armor growth avoids the old armor-only stagnation.
-  const weapon=planned[SLOTS[a]]?.bonus||0,armor=planned.armor?.bonus||0;
-  const rewardSlot=boss||weapon<=armor?SLOTS[a]:'armor';
-  const e=build(id,actions,value,rewardSlot,rewardSlot==='armor'?value-1:0);
-  if(!e.reward)throw Error('報酬装備がありません');
-  planned[rewardSlot]=e.reward;byId.set(id,e);tierValues.push(value);
+ const cap=(gear,a,actions)=>Math.min(...actions.map(type=>resolve({gear},{type,power:0},a).effective))-1;
+ const path=[];let pos=0;while(pos!==BOSS){pos=pick(EDGES.filter(([a])=>a===pos).map(([,b])=>b));path.push(pos);}
+ function plan(target){
+  let beam=[{gear:state.gear,route:[],used:[0,0,0],loot:[0,0,0,0,0],score:0}];
+  for(let i=0;i<4;i++){
+   const seen=new Map(),desired=Math.max(2,Math.floor(target*[.48,.64,.80,.94][i]));
+   for(const b of beam)for(let a=0;a<3;a++){
+    if(!power(b,a))continue;
+    for(const actions of [[BEATS[a]],[a,BEATS[a]],[a]]){
+     const value=Math.min(desired,cap(b.gear,a,actions));if(value<2)continue;
+     for(const slot of [...actions.map(t=>SLOTS[t]),'armor','accessory']){
+      const armor=slot==='armor'?Math.max(1,Math.floor(value*.35)):0;
+      const effect=slot==='accessory'?(b.gear.accessory?.effect==='resist'?'counter':'resist'):null;
+      const e=build(path[i],actions,value,slot,armor,effect);
+      const upgrade=slot==='accessory'||e.reward.bonus>(b.gear[slot]?.bonus||0);
+      const gear=upgrade?{...b.gear,[slot]:e.reward}:b.gear,used=[...b.used],loot=[...b.loot];used[a]++;if(upgrade)loot[SLOTS.indexOf(slot)]++;
+      const powers=[0,1,2].map(t=>power({gear},t));
+      const score=used.filter(Boolean).length*3-Math.max(...used)*.8+loot.filter(Boolean).length*.7+Math.min(...powers)/target*4+Math.max(...powers)/target*5+Number(Boolean(gear.accessory))*.2+rng()*.15;
+      const key=JSON.stringify([SLOTS.map(s=>[gear[s]?.bonus||0,gear[s]?.effect||null]),used,loot]);
+      const c={gear,used,loot,route:[...b.route,e],score};
+      if(!seen.has(key)||seen.get(key).score<score)seen.set(key,c);
+     }
+    }
+   }
+   beam=[...seen.values()].sort((a,b)=>b.score-a.score).slice(0,24);
+   if(!beam.length)return null;
+  }
+  const solutions=[];
+  for(const b of beam)for(let a=0;a<3;a++){
+   // Three-action bosses appear only if their worst matchup is beatable.
+   const options=state.stage>=3?[[0,1,2],[a,BEATS[a]]]:[[a,BEATS[a]]];
+   for(const actions of options){
+    if(cap(b.gear,a,actions)<target)continue;
+    const slot=actions.map(t=>SLOTS[t]).sort((x,y)=>(b.gear[x]?.bonus||0)-(b.gear[y]?.bonus||0))[0];
+    const used=[...b.used];used[a]++;
+    solutions.push({route:[...b.route,build(BOSS,actions,target,slot)],score:b.score+used.filter(Boolean).length*3-Math.max(...used)*.8+(actions.length===3?.5:0)});
+   }
+  }
+  return solutions.sort((a,b)=>b.score-a.score)[0]?.route||null;
  }
- const bossPower=tierValues.at(-1);
+ let chosen=null;
+ for(const growth of [1.7,1.5,1.3,1.15,1.01]){
+  chosen=plan(Math.max(previous+1,Math.round(previous*growth)));if(chosen)break;
+ }
+ // Recovery for unusual inherited equipment: keep a safe stage available.
+ if(!chosen){
+  const a=[0,1,2].sort((a,b)=>power(state,b)-power(state,a))[0];
+  const target=Math.max(2,Math.min(Math.round(previous*1.7),power(state,a)-1));
+  chosen=path.map((id,i)=>{const actions=[a,BEATS[a]],value=i===4?target:Math.max(1,Math.floor(target*[.4,.55,.7,.8][i]));return build(id,actions,value,SLOTS[actions[0]]);});
+ }
+ const byId=new Map(chosen.map(e=>[e.id,e])),bossPower=chosen[4].power;
  return foes.map(e=>{
   if(byId.has(e.id))return byId.get(e.id);
-  const tier=POS[e.id][0],value=Math.max(1,Math.min(bossPower-1,Math.round(tierValues[tier-1]*(.85+rng()*.3))));
-  const slot=e.reward.slot,armor=slot==='armor'?Math.max(1,Math.floor(value*.25)):0,gear={};
-  for(const a of e.actions)gear[SLOTS[a]]=part(SLOTS[a],value-armor,tier);
-  if(armor)gear.armor=part('armor',armor,tier);
-  if(slot==='accessory')gear.accessory=part('accessory',0,tier,e.reward.effect);
-  return {...e,power:value,gear,reward:gear[slot]||gear[SLOTS[e.type]]};
+  const tier=POS[e.id][0],value=Math.max(1,Math.min(bossPower-1,Math.round(chosen[tier-1].power*(.85+rng()*.3))));
+  const slot=e.reward.slot,armor=slot==='armor'?Math.max(1,Math.floor(value*.35)):0;
+  return build(e.id,e.actions,value,slot,armor,e.reward.effect);
  });
 }
 export function generatePlayableStage(state,rng=Math.random){

@@ -2,7 +2,7 @@ import {initial,generatePlayableStage,findSafeRoute,resolve,fight,advance,nextSt
 const runs=Number(process.argv[2]||100),stages=Number(process.argv[3]||10);
 if(!Number.isInteger(runs)||!Number.isInteger(stages)||runs<1||stages<1||stages>30)throw Error('Usage: npm run validate -- <runs> <stages (1-30)>');
 function rngFor(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
-const rows=Array.from({length:stages},(_,i)=>({stage:i+1,generated:0,safe:0,cleared:0,randomAttempts:0,randomClears:0,bossTotal:0,enemyTotal:0,playerTotal:0,rewards:{blade:0,gun:0,shield:0,armor:0,accessory:0}}));
+const rows=Array.from({length:stages},(_,i)=>({stage:i+1,generated:0,safe:0,cleared:0,randomAttempts:0,randomClears:0,attacks:[0,0,0],equipped:{blade:0,gun:0,shield:0,armor:0,accessory:0},bossTotal:0,enemyTotal:0,playerTotal:0,rewards:{blade:0,gun:0,shield:0,armor:0,accessory:0}}));
 for(let run=0;run<runs;run++){
  const rng=rngFor(run+1),s=initial();
  for(const row of rows){
@@ -17,7 +17,7 @@ for(let run=0;run<runs;run++){
    if(randomState.phase==='reward')advance(randomState,random()<.5);
   }
   if(randomState.phase==='clear')row.randomClears++;
-  for(const step of route){const e=foes.find(x=>x.id===step.id);if(!e.actions.every(type=>resolve(s,{...e,type},step.attack).win))throw Error('Unsafe route');if(!fight(s,e,step.attack,rng)?.win||!advance(s,step.equip))throw Error('Replay failed');}
+  for(const step of route){row.attacks[step.attack]++;const e=foes.find(x=>x.id===step.id);if(!e.actions.every(type=>resolve(s,{...e,type},step.attack).win))throw Error('Unsafe route');if(!fight(s,e,step.attack,rng)?.win||!advance(s,step.equip))throw Error('Replay failed');if(step.equip)row.equipped[e.reward.slot]++;}
   if(s.phase!=='clear')throw Error('Not cleared');row.cleared++;row.playerTotal+=Math.max(...[0,1,2].map(a=>(s.gear[['blade','gun','shield'][a]]?.bonus||0)+(s.gear.armor?.bonus||0)));nextStage(s);
  }
 }
