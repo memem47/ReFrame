@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {variant,visualGear} from '../src/visual-variants.js';import {hqPlan} from '../src/hq-art.js';
+test('rank selects deterministic visual variant',()=>{assert.deepEqual([1,2,3,4,5].map(n=>variant({assetId:'blade-'+n})),[0,1,2,3,0]);assert.deepEqual(visualGear({blade:{assetId:'blade-3'}}),{blade:2});});
+test('every variant fits canvas',()=>{for(const model of ['android','soldier','turret','light','heavy','boss'])for(let v=0;v<4;v++)for(const active of [null,'blade','gun','shield']){const parts=['armor','gun','shield','blade','accessory'];const plan=hqPlan(model,parts,active,Object.fromEntries(parts.map(p=>[p,v])));for(const {rect:[x,y,w,h]} of plan)assert.ok(x>=0&&y>=0&&x+w<=128&&y+h<=160);}});
