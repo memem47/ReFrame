@@ -15,9 +15,9 @@ export function standingPlan(model,parts,active=null,variants={},palette=0){
  if(model==='android'){
   // Preserve artist-drawn hands, shoulder silhouettes and fully integrated gear
   // whenever a matching portrait exists. Only remaining equipment is composited.
-  if(has('armor')&&(v('armor')===0||v('armor')===3)){
+  if(has('armor')){
    source='stand-armor';baked.add('armor');
-  }else if(has('gun')&&v('gun')===0&&(active==='gun'||!has('blade'))){
+  }else if(has('gun')&&(active==='gun'||!has('blade'))){
    source='stand-gun';baked.add('gun');
   }else if(has('shield')&&v('shield')===0&&has('blade')&&v('blade')===0){
    source='stand-guard';baked.add('shield');baked.add('blade');
