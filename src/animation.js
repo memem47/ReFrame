@@ -1,6 +1,8 @@
+import {androidFrames,canUseSlashFrames} from './hq-art.js';
+import {visualGear} from './visual-variants.js';
 import {enemyPalette} from './visual-variants.js';
 import {TYPES,SLOTS} from './battle.js';
-import {characterImage,enemyModel} from './art.js';
+import {characterImage,enemyModel,visibleParts} from './art.js';
 const make=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;if(text)n.textContent=text;return n;};
 // Presentation only: no RNG or combat mutations.
 export function playBattle({enemy,playerGear,attack,result,onDone}){
@@ -12,11 +14,19 @@ export function playBattle({enemy,playerGear,attack,result,onDone}){
  left.dataset.action=SLOTS[attack];right.dataset.action=SLOTS[result.actual];arena.append(left,make('div','scene-effect'),right);
  const resultLine=make('div','scene-result','戦闘中…');const skipButton=make('button','scene-skip','クリックでスキップ');skipButton.type='button';
  panel.append(title,arena,resultLine,skipButton);overlay.append(panel);document.body.append(overlay);
- let phase='animating',timer=null;
- function finish(){if(phase==='closed')return;phase='closed';clearTimeout(timer);overlay.remove();onDone();}
- function reveal(){if(phase!=='animating')return;clearTimeout(timer);phase='result';arena.classList.add('resolved',result.win?'won':'lost');resultLine.textContent=(result.win?'勝利':'敗北')+'　'+result.effective+' vs '+enemy.power;resultLine.classList.add(result.win?'gain':'loss');skipButton.textContent='クリックで続行';timer=setTimeout(finish,850);}
+ let phase='animating',timer=null,frameTimer=null;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const frameUrls=canUseSlashFrames(visibleParts(playerGear),visualGear(playerGear),SLOTS[attack])?androidFrames('front','slash'):[];
+ if(!reduced&&frameUrls.length===4&&frameUrls.every(Boolean)){
+  const img=left.querySelector('img');let frame=0;
+  // Start after the initial composite promise has settled; frame URLs are bundled.
+  frameTimer=setInterval(()=>{if(phase!=='animating')return;img.src=frameUrls[Math.min(frame++,3)];if(frame===4){clearInterval(frameTimer);frameTimer=null;}},180);
+ }
+ function stopFrames(){if(frameTimer!==null){clearInterval(frameTimer);frameTimer=null;}}
+ function finish(){if(phase==='closed')return;phase='closed';clearTimeout(timer);stopFrames();overlay.remove();onDone();}
+ function reveal(){if(phase!=='animating')return;clearTimeout(timer);stopFrames();phase='result';arena.classList.add('resolved',result.win?'won':'lost');resultLine.textContent=(result.win?'勝利':'敗北')+'　'+result.effective+' vs '+enemy.power;resultLine.classList.add(result.win?'gain':'loss');skipButton.textContent='クリックで続行';timer=setTimeout(finish,850);}
  function skip(){if(phase==='animating')reveal();else if(phase==='result')finish();}
  overlay.addEventListener('click',skip);skipButton.focus();
- timer=setTimeout(reveal,matchMedia('(prefers-reduced-motion: reduce)').matches?50:1000);
- return {skip,cancel(){phase='closed';clearTimeout(timer);overlay.remove();}};
+ timer=setTimeout(reveal,reduced?50:1000);
+ return {skip,cancel(){phase='closed';clearTimeout(timer);stopFrames();overlay.remove();}};
 }

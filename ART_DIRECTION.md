@@ -1,7 +1,7 @@
-# Target sprite artwork (reference sheet)
-The reference is a design target, not a complete animation atlas.
-- Six base models: android, soldier, turret, light, heavy, boss.
-- Five modular gear categories. Optional actual drawn alternatives: <name>-v1.png, -v2.png, -v3.png. When absent, the original PNG is recolored; certain weapon sizes also vary. Base PNGs are still installed from the separate HQ ZIP.
-- Gear visual variant derives deterministically from assetId rank. Enemy palette derives from node and gear; it does not change combat parameters.
-- Battle motion is currently stepped transforms for slash, fire and guard; independent actor motion. This is NOT a hand-drawn walk/attack animation or a full directional sprite atlas.
-- Next art work: draw matched independent transparent variants, front/side/back/diagonal idle and action frames, and per-pose attachment anchors. Do not extract text or UI borders from the reference.
+# RE:FRAME HQ sprite pack v2
+
+75 transparent PNG assets, embedded in src/hq-embedded.js as data URLs, with no external download. Drawn variants for blade, gun, shield, armor and accessory; six original unarmed bodies, 11 enemy body variants, machine armor and turret gun, 32 direction/idle/walk frames and 4 slash frames. Enemies with a baked-in gun only use those sprites when gun is equipped; duplicate gun overlay is suppressed. Equipment remains a separate layer except the baked weapon on these enemy variants.
+
+The game uses high-resolution modular composition in map, player panel, reward comparison and combat. Four slash frames play for the standard blade-only loadout; other loadouts use existing action-specific transforms to avoid disappearing gear. The gallery (sprites.html) previews all 4 directions and idle/walk/slash frames, plus gear combinations. Directional equipped walking and custom gear attack frames are not implemented.
+
+The original SVG remains a decoding fallback. The old installer is now informational only. No changes to battle stats, generation or rules.
