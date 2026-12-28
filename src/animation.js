@@ -1,5 +1,5 @@
 import {TYPES,SLOTS} from './battle.js';
-import {characterImage} from './art.js';
+import {characterImage,enemyModel} from './art.js';
 const make=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;if(text)n.textContent=text;return n;};
 // Presentation only: no RNG or combat mutations.
 export function playBattle({enemy,playerGear,attack,result,onDone}){
@@ -7,7 +7,7 @@ export function playBattle({enemy,playerGear,attack,result,onDone}){
  const panel=make('div','battle-scene');const title=make('h2','scene-title',TYPES[attack]+' VS '+TYPES[result.actual]);
  const arena=make('div','scene-arena attack-'+attack);
  const left=make('div','scene-fighter ally');left.append(characterImage('player',0,false,playerGear,SLOTS[attack]),make('span','scene-label','PLAYER'));
- const right=make('div','scene-fighter foe');right.append(characterImage('enemy',enemy.type,enemy.boss,enemy.gear,SLOTS[result.actual]),make('span','scene-label',enemy.boss?'BOSS':'ENEMY'));
+ const right=make('div','scene-fighter foe');right.append(characterImage('enemy',enemy.type,enemy.boss,enemy.gear,SLOTS[result.actual],enemyModel(enemy)),make('span','scene-label',enemy.boss?'BOSS':'ENEMY'));
  arena.append(left,make('div','scene-effect'),right);
  const resultLine=make('div','scene-result','戦闘中…');const skipButton=make('button','scene-skip','クリックでスキップ');skipButton.type='button';
  panel.append(title,arena,resultLine,skipButton);overlay.append(panel);document.body.append(overlay);
