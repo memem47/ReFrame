@@ -1,3 +1,4 @@
+import {hqComposite} from './hq-art.js';
 import {android,soldier,robot,turret,horns,armor,blade,gun,turretGun,shield,accessory,pixels} from './sprites.js';
 export const PART_ORDER=['armor','gun','shield','blade','accessory'];
 export function visibleParts(gear={}){return PART_ORDER.filter(slot=>Boolean(gear[slot]));}
@@ -26,5 +27,8 @@ const cache=new Map();
 export function characterImage(role,type=0,boss=false,gear={},active=null,model=null){
  const key=JSON.stringify([role,type,boss,visibleParts(gear),active,model]);
  if(!cache.has(key))cache.set(key,'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(characterSVG({role,type,boss,gear,active,model})));
- const img=document.createElement('img');img.src=cache.get(key);img.alt=(role==='player'?'女性型アンドロイド':({turret:'固定銃座',soldier:'警備兵',light:'軽装ロボット',heavy:'重装ロボット',boss:'ボス機'})[model]||'敵')+'：'+(visibleParts(gear).join(' / ')||'素体');img.draggable=false;return img;
+ const img=document.createElement('img');img.src=cache.get(key);img.alt=(role==='player'?'女性型アンドロイド':({turret:'固定銃座',soldier:'警備兵',light:'軽装ロボット',heavy:'重装ロボット',boss:'ボス機'})[model]||'敵')+'：'+(visibleParts(gear).join(' / ')||'素体');img.draggable=false;
+ const base=role==='player'?'android':boss?'boss':model||'light';
+ hqComposite(base,visibleParts(gear),active).then(src=>{img.src=src;}).catch(()=>{/* Keep the original SVG when the optional PNG pack is absent. */});
+ return img;
 }

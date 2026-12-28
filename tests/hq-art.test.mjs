@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {hqPlan} from '../src/hq-art.js';
+test('HQ model and layers reflect gear',()=>{for(const model of ['android','soldier','turret','light','heavy','boss'])for(let mask=0;mask<32;mask++){const parts=['armor','gun','shield','blade','accessory'].filter((_,i)=>mask&(1<<i));const plan=hqPlan(model,parts);assert.equal(plan[0].name,model);assert.deepEqual(plan.slice(1).map(p=>p.name),parts);for(const {rect:[x,y,w,h]} of plan){assert.ok(x>=0&&y>=0&&w>0&&h>0&&x+w<=128&&y+h<=160);}}});
+test('gun uses holster when blade is held',()=>{assert.notDeepEqual(hqPlan('android',['blade','gun']).find(p=>p.name==='gun').rect,hqPlan('android',['blade','gun'],'gun').find(p=>p.name==='gun').rect);});
