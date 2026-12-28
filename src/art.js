@@ -1,5 +1,5 @@
 import {visualGear,COLORS} from './visual-variants.js';
-import {hqComposite} from './hq-art.js';
+import {standingPlan,standingURL,standingComposite} from './standing-art.js';
 import {android,soldier,robot,turret,horns,armor,blade,gun,turretGun,shield,accessory,pixels} from './sprites.js';
 export const PART_ORDER=['armor','gun','shield','blade','accessory'];
 export function visibleParts(gear={}){return PART_ORDER.filter(slot=>Boolean(gear[slot]));}
@@ -7,7 +7,7 @@ export function enemyModel(e={}){
  if(e.boss)return 'boss';
  const actions=e.actions||[e.type];
  if(actions.length===1&&actions[0]===1&&!e.gear?.blade&&!e.gear?.shield&&e.id<=5)return 'turret';
- if(e.id<=3)return 'soldier';
+ if(e.id<=3&&e.gear?.gun)return 'soldier';
  if(e.id>=8||e.gear?.armor)return 'heavy';
  return 'light';
 }
@@ -30,6 +30,8 @@ export function characterImage(role,type=0,boss=false,gear={},active=null,model=
  if(!cache.has(key))cache.set(key,'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(characterSVG({role,type,boss,gear,active,model,variants,palette})));
  const img=document.createElement('img');img.src=cache.get(key);img.alt=(role==='player'?'女性型アンドロイド':({turret:'固定銃座',soldier:'警備兵',light:'軽装ロボット',heavy:'重装ロボット',boss:'ボス機'})[model]||'敵')+'：'+(visibleParts(gear).join(' / ')||'素体');img.draggable=false;
  const base=role==='player'?'android':boss?'boss':model||'light';
- hqComposite(base,visibleParts(gear),active,variants,palette).then(src=>{img.src=src;}).catch(()=>{/* Keep the original SVG if decoding fails. */});
+ const plan=standingPlan(base,visibleParts(gear),active,variants,palette);
+ img.src=standingURL(plan[0].source)||img.src;
+ standingComposite(base,visibleParts(gear),active,variants,palette).then(src=>{img.src=src;img.dataset.art='standing';}).catch(()=>{/* Keep the full-resolution standing body if a layer fails. */});
  return img;
 }

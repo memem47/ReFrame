@@ -35,7 +35,7 @@ function attackMenu(s,e,h,xy){
  }
  menu.append(choices);return menu;
 }
-function map(s,foes,h){const wrap=node('div','','map maze-map');const xy=id=>{const [x,y]=roomCell(id);return [(x+.5)/COLS*1000,(y+.5)/ROWS*600];};const nodes={};
+function map(s,foes,h){const wrap=node('div','','map maze-map');const xy=id=>{const [x,y]=roomCell(id);return [(x+.5)/COLS*1000,(.07+.86*(y+.5)/ROWS)*600];};const nodes={};
  const floor=node('div','','maze-floor');floor.setAttribute('aria-hidden','true');
  for(const tile of mazeTiles()){
   const t=node('div','','maze-tile '+tileShape(tile.sides));t.style.gridColumn=String(tile.x+1);t.style.gridRow=String(tile.y+1);

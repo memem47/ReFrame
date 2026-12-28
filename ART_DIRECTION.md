@@ -5,3 +5,6 @@
 The game uses high-resolution modular composition in map, player panel, reward comparison and combat. Four slash frames play for the standard blade-only loadout; other loadouts use existing action-specific transforms to avoid disappearing gear. The gallery (sprites.html) previews all 4 directions and idle/walk/slash frames, plus gear combinations. Directional equipped walking and custom gear attack frames are not implemented.
 
 The original SVG remains a decoding fallback. The old installer is now informational only. No changes to battle stats, generation or rules.
+
+## v3: standing portraits
+39 additional PNGs from the original generated full-resolution art are bundled in standing-assets-0/1/2.js. All game views use standing-art.js. Artist-drawn complete poses are selected first for standard gear, and remaining gear is attached with aspect-preserving overlays; all combinations are not individually illustrated. Old animations remain archived, not used during combat. The gallery uses the same standing renderer as the game.

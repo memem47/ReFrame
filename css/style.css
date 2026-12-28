@@ -25,3 +25,21 @@
 .scene-arena:not(.resolved) .scene-fighter[data-action=blade]{animation:pixel-slash .95s steps(6,end) both}.scene-arena:not(.resolved) .scene-fighter[data-action=gun]{animation:pixel-fire .95s steps(6,end) both}.scene-arena:not(.resolved) .scene-fighter[data-action=shield]{animation:pixel-guard .95s steps(6,end) both}.scene-fighter.ally{--toward:1}.scene-fighter.foe{--toward:-1}@keyframes pixel-slash{0%,100%{transform:translateX(0)}35%{transform:translateX(calc(var(--toward)*22%)) rotate(calc(var(--toward)*-6deg))}65%{transform:translateX(calc(var(--toward)*8%))}}@keyframes pixel-fire{0%,100%{transform:translateX(0)}40%,60%{transform:translateX(calc(var(--toward)*-5%));filter:brightness(1.4)}50%{transform:translateX(0)}}@keyframes pixel-guard{0%,100%{transform:translateX(0)}35%,70%{transform:translateX(calc(var(--toward)*4%)) scale(.94);filter:brightness(1.2)}}@media(prefers-reduced-motion:reduce){.scene-arena:not(.resolved) .scene-fighter[data-action]{animation:none}}
 
 .header-actions{display:flex;align-items:center;gap:10px}.header-actions a{color:#9be6ff;font-size:12px;text-decoration:none}.header-actions a:hover{text-decoration:underline}.map-character,.player-character,.equip-preview,.scene-fighter img{image-rendering:auto}
+
+/* Large static standing art: do not use tiny animation frames in game views. */
+.maze-floor{inset:7% 0}
+.map-character{width:100%;height:clamp(36px,9dvh,86px);object-fit:contain;image-rendering:auto}
+.mapnode.boss .map-character{height:clamp(38px,10dvh,96px)}
+.player-character{height:clamp(150px,35dvh,330px);background:radial-gradient(ellipse at 50% 75%,#203645,#10151d 72%);object-fit:contain;image-rendering:auto}
+.equip-preview{height:clamp(86px,19dvh,190px);image-rendering:auto}
+.map-reward-menu{width:min(450px,calc(100% - 8px))}
+.battle-scene{width:min(1080px,100%);padding:16px}
+.scene-arena.static-battle{height:clamp(190px,62dvh,520px);background:radial-gradient(ellipse at 50% 85%,#2b4556,#10151d 73%)}
+.static-battle .scene-fighter{width:46%;height:97%;animation:none!important;filter:none!important;opacity:1!important}
+.static-battle .scene-fighter img{height:94%;width:100%;object-fit:contain;image-rendering:auto}
+.static-battle .ally img{transform:scaleX(-1)}
+.static-battle .scene-label{font-size:13px}
+.battle-versus{font-size:clamp(18px,3vw,38px);font-weight:bold;color:#91dfea}
+.end-avatar{height:clamp(100px,28dvh,240px);image-rendering:auto}
+@media(max-height:650px){.map-character,.mapnode.boss .map-character{height:clamp(28px,8dvh,56px)}}
+@media(max-width:700px){.map-character,.mapnode.boss .map-character{height:clamp(22px,5dvh,44px)}.player-character{height:220px}.scene-arena.static-battle{height:clamp(180px,48dvh,340px)}.battle-scene{padding:8px}.equip-preview{height:110px}}
