@@ -26,7 +26,7 @@
 
 .header-actions{display:flex;align-items:center;gap:10px}.header-actions a{color:#9be6ff;font-size:12px;text-decoration:none}.header-actions a:hover{text-decoration:underline}.map-character,.player-character,.equip-preview,.scene-fighter img{image-rendering:auto}
 
-/* Large static standing art: do not use tiny animation frames in game views. */
+/* Large standing art: whole-image motion only, no tiny animation frames. */
 .maze-floor{inset:7% 0}
 .map-character{width:100%;height:clamp(36px,9dvh,86px);object-fit:contain;image-rendering:auto}
 .mapnode.boss .map-character{height:clamp(38px,10dvh,96px)}
@@ -35,7 +35,7 @@
 .map-reward-menu{width:min(450px,calc(100% - 8px))}
 .battle-scene{width:min(1080px,100%);padding:16px}
 .scene-arena.static-battle{height:clamp(190px,62dvh,520px);background:radial-gradient(ellipse at 50% 85%,#2b4556,#10151d 73%)}
-.static-battle .scene-fighter{width:46%;height:97%;animation:none!important;filter:none!important;opacity:1!important}
+.static-battle .scene-fighter{width:46%;height:97%}
 .static-battle .scene-fighter img{height:94%;width:100%;object-fit:contain;image-rendering:auto}
 .static-battle .ally img{transform:scaleX(-1)}
 .static-battle .scene-label{font-size:13px}
@@ -46,3 +46,6 @@
 
 /* The current player also faces into the forward direction of the maze. */
 .mapnode.current .map-character{transform:scaleX(-1)}
+
+/* Preserve player mirroring by moving the parent, not the image. */
+.static-battle .battle-versus{position:relative;z-index:1;pointer-events:none}.static-battle .scene-effect{z-index:2}.static-battle.resolved .scene-fighter{animation:none}.static-battle.resolved.won .foe,.static-battle.resolved.lost .ally{opacity:.3;filter:grayscale(1)}

@@ -10,3 +10,6 @@ The original SVG remains a decoding fallback. The old installer is now informati
 39 additional PNGs from the original generated full-resolution art are bundled in standing-assets-0/1/2.js. All game views use standing-art.js. Artist-drawn complete poses are selected first for standard gear, and remaining gear is attached with aspect-preserving overlays; all combinations are not individually illustrated. Old animations remain archived, not used during combat. The gallery uses the same standing renderer as the game.
 
 Complete rifle and full-armor portraits intentionally retain the same drawn design across visual ranks to preserve the integrated pose; additional independent parts still use rank variants.
+
+## v3.1: whole-portrait combat effects
+Large standing portraits and facing are retained. Previous action-dependent transforms and effects are restored (1000ms motion, 850ms result, auto advance, click/Escape skip). No frame-swapping or new art. Reduced-motion setting disables motion and shortens the initial phase.
