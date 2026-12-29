@@ -49,3 +49,6 @@
 
 /* Preserve player mirroring by moving the parent, not the image. */
 .static-battle .battle-versus{position:relative;z-index:1;pointer-events:none}.static-battle .scene-effect{z-index:2}.static-battle.resolved .scene-fighter{animation:none}.static-battle.resolved.won .foe,.static-battle.resolved.lost .ally{opacity:.3;filter:grayscale(1)}
+
+/* Generated environment art: the playable corridor overlay stays authoritative. */
+.maze-map{background:#101923 url('../assets/backgrounds/map.webp') center/cover no-repeat}.maze-floor{background-color:#08152135}.maze-tile{background:transparent}.maze-map .mapnode{box-shadow:0 2px 12px #0009}.scene-arena.static-battle{background:linear-gradient(#08131d55,#08131d44),url('../assets/backgrounds/map.webp') center/cover no-repeat}.illustrated-defeat{background:#080e16 url('../assets/backgrounds/gameover.webp') center/contain no-repeat;place-items:center end;padding:clamp(12px,4vw,64px)}.illustrated-defeat .end-panel{width:min(43vw,560px);background:#101b29e8;border-color:#5fadc9;box-shadow:0 8px 32px #0008}.illustrated-defeat .end-title{color:#c5edff}.illustrated-defeat .end-choice{background:#203a4ee8}@media(max-width:700px){.illustrated-defeat{place-items:end center;background-position:center top}.illustrated-defeat .end-panel{width:100%;max-height:65dvh}}

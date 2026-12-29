@@ -19,9 +19,9 @@ export function standingPlan(model,parts,active=null,variants={},palette=0){
    source='stand-armor';baked.add('armor');
   }else if(has('gun')&&(active==='gun'||!has('blade'))){
    source='stand-gun';baked.add('gun');
-  }else if(has('shield')&&v('shield')===0&&has('blade')&&v('blade')===0){
+  }else if(has('shield')&&has('blade')&&v('blade')!==3){
    source='stand-guard';baked.add('shield');baked.add('blade');
-  }else if(has('shield')&&v('shield')===0){
+  }else if(has('shield')){
    source='stand-shield';baked.add('shield');
   }else if(has('blade')&&v('blade')===0){
    source='stand-blade';baked.add('blade');
@@ -37,7 +37,7 @@ export function standingPlan(model,parts,active=null,variants={},palette=0){
  }else if(model==='heavy')source='stand-heavy-1';
  else if(model==='boss')source='stand-boss-'+(palette%2);
  else source='stand-light-'+(palette%2);
- const result=[{name:model,source,rect:[0,0,STAND_WIDTH,STAND_HEIGHT],body:true,baked:[...baked]}];
+ const result=[{name:model,source,rect:[0,0,STAND_WIDTH,STAND_HEIGHT],body:true,baked:[...baked],bladeTint:model==='android'&&baked.has('blade')?v('blade'):0}];
  const humanoid=model==='android';
  const rects=humanoid?{
   armor:[118,103,158,151],
@@ -62,8 +62,11 @@ export function standingPlan(model,parts,active=null,variants={},palette=0){
   if(!has(slot)||baked.has(slot))continue;
   const i=v(slot);
   let rect=[...rects[slot]],behind=false;
-  if(slot==='gun'&&has('blade')&&active!=='gun')rect=[...rects.holster];
-  if(slot==='blade'&&baked.has('gun')&&active==='gun'){rect=[260,224,94,181];behind=true;}
+  if(slot==='gun'&&has('blade')&&active!=='gun'){rect=humanoid?[196,102,98,58]:[164,118,105,60];behind=true;}
+  if(slot==='blade'&&humanoid&&source==='stand-armor')rect=[40,224,123,184];
+  if(slot==='shield'&&humanoid&&source==='stand-armor')rect=[242,128,124,211];
+  if(slot==='gun'&&humanoid&&source==='stand-armor'&&active==='gun')rect=[70,212,150,87];
+  if(slot==='blade'&&baked.has('gun')&&active==='gun'){rect=[222,110,94,181];behind=true;}
   if(slot==='accessory'&&i===2&&model!=='turret'){rect=[...rects.wings];behind=true;}
   if(slot==='accessory'&&i===3)rect=[...rects.ring];
   if(slot==='armor'&&!humanoid){ // Distinct robot proportions; avoid female chest armor on machines.
@@ -99,6 +102,12 @@ export function standingComposite(model,parts,active=null,variants={},palette=0)
      const {spriteURL}=await import('./hq-art.js');const name='__machineArmor';
      if(!images.has(name))images.set(name,new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=spriteURL('robot-armor');}));
      contain(ctx,await images.get(name),p.rect);
+    }else if(p.bladeTint===1||p.bladeTint===2){
+     const layer=document.createElement('canvas');layer.width=STAND_WIDTH;layer.height=STAND_HEIGHT;const lc=layer.getContext('2d');contain(lc,await load(p.source),p.rect);
+     const pixels=lc.getImageData(0,0,STAND_WIDTH,STAND_HEIGHT),d=pixels.data;
+     // Only the lower-left blade region: preserve eyes, hair, face and armor lights.
+     for(let y=250;y<STAND_HEIGHT;y++)for(let x=0;x<145;x++){const i=(y*STAND_WIDTH+x)*4;const r=d[i],g=d[i+1],b=d[i+2];if(d[i+3]&&b>r+25&&g>r+20){if(p.bladeTint===1){d[i]=b;d[i+1]=r;d[i+2]=g;}else{d[i]=b;d[i+1]=Math.round(g*.68);d[i+2]=r;}}}
+     lc.putImageData(pixels,0,0);ctx.drawImage(layer,0,0);
     }else contain(ctx,await load(p.source),p.rect);
    }
    return canvas.toDataURL('image/png');

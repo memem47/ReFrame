@@ -4,8 +4,8 @@ function node(tag,cls,text){const el=document.createElement(tag);el.className=cl
 export function closeEndScreen(){if(!overlay)return;overlay.remove();overlay=null;document.querySelector('main').inert=false;if(previousFocus?.isConnected)previousFocus.focus();previousFocus=null;}
 function open(title,description,choices,gear={}){
  closeEndScreen();previousFocus=document.activeElement;
- overlay=node('div','end-overlay');const panel=node('section','end-panel');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label',title);
- const avatar=characterImage('player',0,false,gear);avatar.className='end-avatar';panel.append(avatar,node('h1','end-title',title),node('p','end-description',description));
+ overlay=node('div','end-overlay'+(title==='GAME OVER'?' illustrated-defeat':''));const panel=node('section','end-panel');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label',title);
+ if(title!=='GAME OVER'){const avatar=characterImage('player',0,false,gear);avatar.className='end-avatar';panel.append(avatar);}panel.append(node('h1','end-title',title),node('p','end-description',description));
  const list=node('div','end-choices');
  for(const choice of choices){const b=node('button','end-choice'+(choice.exit?' end-exit':''));b.type='button';b.disabled=choice.disabled===true;b.append(node('strong','',choice.title),node('span','',choice.detail));b.addEventListener('click',choice.action);list.append(b);}
  panel.append(list);overlay.append(panel);document.body.append(overlay);document.querySelector('main').inert=true;
